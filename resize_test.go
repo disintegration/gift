@@ -410,3 +410,27 @@ func TestResizeToFill(t *testing.T) {
 		}
 	}
 }
+
+func TestResizeToFitThinImages(t *testing.T) {
+	for _, size := range []image.Point{image.Pt(100, 1), image.Pt(1, 100)} {
+		src := image.NewGray(image.Rectangle{Max: size})
+		for i := range src.Pix {
+			src.Pix[i] = 42
+		}
+		g := New(ResizeToFit(10, 10, NearestNeighborResampling))
+		want := image.Rect(0, 0, 10, 1)
+		if size.X == 1 {
+			want = image.Rect(0, 0, 1, 10)
+		}
+		bounds := g.Bounds(src.Bounds())
+		if bounds != want {
+			t.Errorf("resizing %v got %v, want %v", size, bounds, want)
+			continue
+		}
+		dst := image.NewGray(bounds)
+		g.Draw(dst, src)
+		if !bytes.Equal(dst.Pix, bytes.Repeat([]byte{42}, 10)) {
+			t.Errorf("unexpected pixels for %v: %v", size, dst.Pix)
+		}
+	}
+}
