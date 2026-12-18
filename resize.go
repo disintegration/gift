@@ -315,7 +315,7 @@ func (p *resizeToFitFilter) Bounds(srcBounds image.Rectangle) image.Rectangle {
 		dstw = minint(int(float64(srcw)/hratio+0.5), w)
 	}
 
-	return image.Rect(0, 0, dstw, dsth)
+	return image.Rect(0, 0, maxint(1, dstw), maxint(1, dsth))
 }
 
 func (p *resizeToFitFilter) Draw(dst draw.Image, src image.Image, options *Options) {
