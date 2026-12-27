@@ -6,6 +6,21 @@ import (
 	"testing"
 )
 
+func TestResizeNearestPixelBoundary(t *testing.T) {
+	src := image.NewGray(image.Rect(-2, -1, 28, 1))
+	for i := range src.Pix {
+		src.Pix[i] = uint8(i)
+	}
+	dst := image.NewGray(image.Rect(3, 4, 14, 53))
+	Resize(11, 49, NearestNeighborResampling).Draw(dst, src, nil)
+
+	// The center maps to (5.5 * 30 / 11, 24.5 * 2 / 49) = (15, 1)
+	// relative to the source origin.
+	if got, want := dst.GrayAt(3+5, 4+24).Y, src.Pix[30+15]; got != want {
+		t.Errorf("expected center pixel %d, got %d", want, got)
+	}
+}
+
 func TestResize(t *testing.T) {
 	var img0, img1 *image.Gray
 
