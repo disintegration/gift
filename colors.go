@@ -91,6 +91,28 @@ func Invert() Filter {
 	}
 }
 
+// Posterize creates a filter that rounds each red, green and blue channel
+// to the nearest of the given number of evenly spaced levels. It preserves alpha.
+// The levels parameter is clamped to the range [2, 256]. For example,
+// Posterize(4) uses the values 0, 85, 170 and 255 for each 8-bit channel.
+func Posterize(levels int) Filter {
+	levels = minint(256, maxint(2, levels))
+	steps := levels - 1
+	// Round the output levels to the full 16-bit channel precision once.
+	values := make([]float32, levels)
+	for i := range values {
+		values[i] = float32((i*0xffff+steps/2)/steps) * qf16
+	}
+	return &colorchanFilter{
+		fn: func(x float32) float32 {
+			// Keep adjacent 16-bit inputs on opposite sides of a midpoint.
+			index := int(float64(x)*float64(steps) + 0.5)
+			return values[minint(index, steps)]
+		},
+		lut: false,
+	}
+}
+
 // ColorspaceSRGBToLinear creates a filter that converts the colors of an image from sRGB to linear RGB.
 func ColorspaceSRGBToLinear() Filter {
 	return &colorchanFilter{
