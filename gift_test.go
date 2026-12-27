@@ -704,3 +704,25 @@ func BenchmarkFilter(b *testing.B) {
 		})
 	}
 }
+
+func TestDrawAtTransparentSourceOver(t *testing.T) {
+	b := image.Rect(3, 5, 4, 6)
+	src := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	g := New()
+
+	dst := image.NewNRGBA(b)
+	want := color.NRGBA{R: 10, G: 20, B: 30}
+	dst.SetNRGBA(3, 5, want)
+	g.DrawAt(dst, src, b.Min, OverOperator)
+	if got := dst.NRGBAAt(3, 5); got != want {
+		t.Errorf("transparent source over NRGBA: got %v, want %v", got, want)
+	}
+
+	dst64 := image.NewNRGBA64(b)
+	want64 := color.NRGBA64{R: 1000, G: 2000, B: 3000}
+	dst64.SetNRGBA64(3, 5, want64)
+	g.DrawAt(dst64, src, b.Min, OverOperator)
+	if got := dst64.NRGBA64At(3, 5); got != want64 {
+		t.Errorf("transparent source over NRGBA64: got %v, want %v", got, want64)
+	}
+}
