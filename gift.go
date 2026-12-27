@@ -150,8 +150,12 @@ func (g *GIFT) DrawAt(dst draw.Image, src image.Image, pt image.Point, op Operat
 		parallelize(g.Options.Parallelization, ib.Min.Y, ib.Max.Y, func(start, stop int) {
 			for y := start; y < stop; y++ {
 				for x := ib.Min.X; x < ib.Max.X; x++ {
-					px0 := pixGetterDst.getPixel(x, y)
 					px1 := pixGetterTmp.getPixel(x, y)
+					if px1.a == 0 {
+						// Preserve the destination, including RGB when both alphas are zero.
+						continue
+					}
+					px0 := pixGetterDst.getPixel(x, y)
 					c1 := px1.a
 					c0 := (1 - c1) * px0.a
 					cs := c0 + c1
