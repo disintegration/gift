@@ -180,19 +180,18 @@ func resizeVertical(dst draw.Image, src image.Image, h int, resampling Resamplin
 func resizeNearest(dst draw.Image, src image.Image, w, h int, options *Options) {
 	srcb := src.Bounds()
 	dstb := dst.Bounds()
-	dx := float64(srcb.Dx()) / float64(w)
-	dy := float64(srcb.Dy()) / float64(h)
 
 	pixGetter := newPixelGetter(src)
 	pixSetter := newPixelSetter(dst)
 
 	parallelize(options.Parallelization, dstb.Min.Y, dstb.Min.Y+h, func(start, stop int) {
+		// Compute floor((i+0.5)*srcSize/dstSize) without rounding the scale
+		// factor down at exact pixel boundaries.
+		srcw, srch := int64(srcb.Dx()), int64(srcb.Dy())
 		for dsty := start; dsty < stop; dsty++ {
+			srcy := srcb.Min.Y + int((int64(dsty-dstb.Min.Y)*srch+srch/2)/int64(h))
 			for dstx := dstb.Min.X; dstx < dstb.Min.X+w; dstx++ {
-				fx := math.Floor((float64(dstx-dstb.Min.X) + 0.5) * dx)
-				fy := math.Floor((float64(dsty-dstb.Min.Y) + 0.5) * dy)
-				srcx := srcb.Min.X + int(fx)
-				srcy := srcb.Min.Y + int(fy)
+				srcx := srcb.Min.X + int((int64(dstx-dstb.Min.X)*srcw+srcw/2)/int64(w))
 				px := pixGetter.getPixel(srcx, srcy)
 				pixSetter.setPixel(dstx, dsty, px)
 			}
