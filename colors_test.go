@@ -50,6 +50,80 @@ func TestInvert(t *testing.T) {
 	}
 }
 
+func TestPosterize(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(-3, 4, 0, 5))
+	src.SetNRGBA(-3, 4, color.NRGBA{42, 43, 127, 255})
+	src.SetNRGBA(-2, 4, color.NRGBA{128, 212, 213, 91})
+	src.SetNRGBA(-1, 4, color.NRGBA{255, 99, 0, 0})
+	want := []color.NRGBA{
+		{0, 85, 85, 255},
+		{170, 170, 255, 91},
+		{255, 85, 0, 0},
+	}
+
+	g := New(Posterize(4))
+	dst := image.NewNRGBA(g.Bounds(src.Bounds()))
+	if dst.Bounds() != image.Rect(0, 0, len(want), 1) {
+		t.Fatalf("unexpected bounds: %v", dst.Bounds())
+	}
+	g.Draw(dst, src)
+	for x, c := range want {
+		if got := dst.NRGBAAt(x, 0); got != c {
+			t.Errorf("pixel %d: expected %v, got %v", x, c, got)
+		}
+	}
+}
+
+func TestPosterizeLevels(t *testing.T) {
+	src := image.NewGray(image.Rect(0, 0, 256, 1))
+	for i := range src.Pix {
+		src.Pix[i] = uint8(i)
+	}
+	for _, levels := range []int{-1, 0, 1, 2, 3, 5, 8, 256, 257} {
+		dst := image.NewGray(src.Bounds())
+		New(Posterize(levels)).Draw(dst, src)
+		seen := make(map[uint8]bool)
+		for i, v := range dst.Pix {
+			seen[v] = true
+			if i > 0 && v < dst.Pix[i-1] {
+				t.Fatalf("levels %d: output decreased at %d", levels, i)
+			}
+		}
+		want := minint(256, maxint(2, levels))
+		if len(seen) != want || !seen[0] || !seen[255] {
+			t.Errorf("levels %d: expected %d values including black and white, got %v", levels, want, seen)
+		}
+	}
+}
+
+func TestPosterizePremultiplied(t *testing.T) {
+	// The underlying red channel is 31/249, just below the first
+	// midpoint of 1/8. An intermediate 8-bit lookup rounds it up.
+	for _, size := range []int{1, 32} {
+		src := image.NewRGBA(image.Rect(0, 0, size, size))
+		src.SetRGBA(0, 0, color.RGBA{31, 32, 249, 249})
+		dst := image.NewNRGBA(src.Bounds())
+		New(Posterize(5)).Draw(dst, src)
+		want := color.NRGBA{0, 64, 255, 249}
+		if got := dst.NRGBAAt(0, 0); got != want {
+			t.Errorf("size %d: expected %v, got %v", size, want, got)
+		}
+	}
+}
+
+func TestPosterize16(t *testing.T) {
+	// Inputs on either side of a midpoint must stay distinct even
+	// when both would round to the same 8-bit channel value.
+	src := image.NewNRGBA64(image.Rect(0, 0, 1, 1))
+	src.SetNRGBA64(0, 0, color.NRGBA64{54676, 54677, 65535, 12345})
+	dst := image.NewNRGBA64(src.Bounds())
+	New(Posterize(173)).Draw(dst, src)
+	want := color.NRGBA64{54485, 54867, 65535, 12345}
+	if got := dst.NRGBA64At(0, 0); got != want {
+		t.Errorf("expected %v, got %v", want, got)
+	}
+}
+
 func TestColorspaceSRGBToLinear(t *testing.T) {
 	vals := []float32{
 		0.00000,
